@@ -55,8 +55,7 @@ target_link_libraries(vulkan_g615
 # Compiler flags optimized for Cortex-A720 (Dimensity 8300 big core)
 target_compile_options(vulkan_g615 PRIVATE
     -O3
-    -march=armv9-a+fp16+dotprod+i8mm
-    -mtune=cortex-a720
+    -march=armv8.2-a+fp16+dotprod
     -fvisibility=hidden         # hide all symbols by default
     -ffast-math                 # safe for GPU driver math
     -DANDROID
