@@ -49,13 +49,14 @@ jobs:
         mkdir -p eden_driver_bundle
         cp libvulkan_g615.so eden_driver_bundle/
         cp android/meta.json eden_driver_bundle/
-        ls -lh eden_driver_bundle/
+        cd eden_driver_bundle && zip ../Mali_G615_Driver.zip libvulkan_g615.so meta.json && cd ..
+        ls -lh eden_driver_bundle/ Mali_G615_Driver.zip
 
     - name: Upload driver bundle
       uses: actions/upload-artifact@v4
       with:
         name: mali-g615-vulkan-driver-eden
-        path: eden_driver_bundle/
+        path: Mali_G615_Driver.zip
         retention-days: 30
 
     - name: Upload raw .so
