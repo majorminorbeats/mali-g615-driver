@@ -42,7 +42,6 @@ add_library(vulkan_g615 SHARED ${G615_SOURCES})
 target_include_directories(vulkan_g615 PRIVATE
     ${VULKAN_INCLUDE_DIR}
     ${CMAKE_CURRENT_SOURCE_DIR}
-    ${CMAKE_CURRENT_SOURCE_DIR}/../mesa      # pan_g615_props.h
 )
 
 # Android system libraries

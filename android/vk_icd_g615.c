@@ -27,7 +27,7 @@
  */
 #define VK_NO_PROTOTYPES
 #include <vulkan/vulkan.h>
-#include <vulkan/vk_icd.h>
+/* vk_icd.h is part of the Vulkan loader SDK, not the NDK — not needed here */
 
 #include "mali_kbase_device.h"
 
