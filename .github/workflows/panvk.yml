@@ -67,7 +67,9 @@ jobs:
           -Dfreedreno=disabled -Dvc4=disabled -Detnaviv=disabled \
           -Dcairo-tests=disabled -Dman-pages=disabled -Dvalgrind=disabled
         ninja -C build
-        sudo ninja -C build install
+        sudo mkdir -p /opt/android-prefix
+        sudo chown $USER /opt/android-prefix
+        ninja -C build install
 
     - name: Download Mesa 25.1.0
       run: |
