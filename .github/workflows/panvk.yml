@@ -18,8 +18,11 @@ jobs:
       run: |
         sudo apt-get update -qq
         sudo apt-get install -y ninja-build pkg-config wget bison flex \
-          glslang-tools python3-pip zip
-        pip3 install meson mako pyyaml packaging
+          glslang-tools python3-pip zip \
+          llvm-18-dev libclang-18-dev libclang-cpp18-dev libclc-18-dev \
+          libllvmspirvlib-18-dev spirv-tools clang-18 libdrm-dev \
+          zlib1g-dev libzstd-dev libelf-dev libexpat1-dev
+        pip3 install --break-system-packages meson mako pyyaml packaging
 
     - name: Setup Android NDK
       uses: nttld/setup-ndk@v1
@@ -40,15 +43,15 @@ jobs:
         cpu = 'armv8-a'
         endian = 'little'
 
-        [properties]
-        sys_root = '$NDK/toolchains/llvm/prebuilt/linux-x86_64/sysroot'
-
         [binaries]
         c = '$T/aarch64-linux-android31-clang'
         cpp = '$T/aarch64-linux-android31-clang++'
         ar = '$T/llvm-ar'
         strip = '$T/llvm-strip'
         pkg-config = 'pkg-config'
+
+        [built-in options]
+        cpp_link_args = ['-static-libstdc++']
         INI
         cat android_cross.ini
 
@@ -58,7 +61,7 @@ jobs:
         tar xf libdrm-2.4.124.tar.xz
         cd libdrm-2.4.124
         meson setup build --cross-file ../android_cross.ini \
-          --prefix=/opt/android-prefix \
+          --prefix=/opt/android-prefix -Ddefault_library=static \
           -Dtests=false -Dintel=disabled -Dradeon=disabled \
           -Damdgpu=disabled -Dnouveau=disabled -Dvmwgfx=disabled \
           -Dfreedreno=disabled -Dvc4=disabled -Detnaviv=disabled \
@@ -71,6 +74,22 @@ jobs:
         wget -q https://archive.mesa3d.org/mesa-25.1.0.tar.xz
         tar xf mesa-25.1.0.tar.xz
         mv mesa-25.1.0 mesa
+
+    - name: Build Mesa host shader tools (mesa_clc, vtn_bindgen2, panfrost_compile)
+      run: |
+        printf "[binaries]\nllvm-config = '/usr/bin/llvm-config-18'\n" > native.ini
+        cd mesa
+        meson setup build-host --native-file ../native.ini --buildtype=release \
+          -Dvulkan-drivers= -Dgallium-drivers=panfrost -Dplatforms= \
+          -Dglx=disabled -Degl=disabled -Dgbm=disabled -Dgles1=disabled -Dgles2=disabled \
+          -Dllvm=enabled -Dmesa-clc=enabled -Dprecomp-compiler=enabled \
+          -Dvalgrind=disabled -Dlibunwind=disabled -Dzstd=disabled
+        ninja -C build-host src/compiler/clc/mesa_clc src/compiler/spirv/vtn_bindgen2 \
+          src/panfrost/clc/panfrost_compile
+        sudo mkdir -p /opt/mesa-host/bin
+        sudo cp build-host/src/compiler/clc/mesa_clc build-host/src/compiler/spirv/vtn_bindgen2 \
+          build-host/src/panfrost/clc/panfrost_compile /opt/mesa-host/bin/
+        echo "/opt/mesa-host/bin" >> $GITHUB_PATH
 
     - name: Configure Mesa panvk
       run: |
@@ -86,16 +105,19 @@ jobs:
           -Dandroid-stub=true \
           -Dandroid-libbacktrace=disabled \
           -Degl=disabled -Dglx=disabled -Dgles1=disabled -Dgles2=disabled \
-          -Dllvm=disabled \
+          -Dllvm=disabled -Dmesa-clc=system -Dprecomp-compiler=system \
           -Db_ndebug=true \
           2>&1 | tee ../meson_configure.log
 
     - name: Build panvk
+      env:
+        NDK: ${{ steps.setup-ndk.outputs.ndk-path }}
       run: |
         cd mesa
-        ninja -C build src/panfrost/vulkan/libvulkan_panfrost.so 2>&1 | tee ../ninja_build.log || \
-        ninja -C build 2>&1 | tee -a ../ninja_build.log
-        find build -name 'libvulkan_panfrost.so' -exec cp {} ../libvulkan_panfrost.so \;
+        set -o pipefail
+        ninja -C build src/panfrost/vulkan/libvulkan_panfrost.so 2>&1 | tee ../ninja_build.log
+        cp build/src/panfrost/vulkan/libvulkan_panfrost.so ../libvulkan_panfrost.so
+        $NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip ../libvulkan_panfrost.so
         ls -lh ../libvulkan_panfrost.so
 
     - name: Package for Eden
@@ -104,12 +126,12 @@ jobs:
         {
             "schemaVersion": 1,
             "name": "panvk G615 experimental (real Mesa 25.1)",
-            "description": "Real Mesa panvk cross-build - Stage 1 of kbase experiment. Expect init failure at DRM device open.",
+            "description": "Real Mesa panvk cross-build - Stage 1 of kbase experiment. Expected to find no GPU on a kbase kernel.",
             "author": "majorminorbeats",
             "packageVersion": "1",
             "vendor": "Mesa",
             "driverVersion": "25.1.0-exp1",
-            "minApi": 27,
+            "minApi": 31,
             "libraryName": "libvulkan_panfrost.so"
         }
         MJ
