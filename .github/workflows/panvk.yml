@@ -57,7 +57,12 @@ jobs:
 
     - name: Build libdrm for Android
       run: |
-        wget -q https://dri.freedesktop.org/libdrm/libdrm-2.4.124.tar.xz
+        F=libdrm-2.4.124.tar.xz
+        W="wget -q --timeout=30 --tries=2 -O $F"
+        $W https://deb.debian.org/debian/pool/main/libd/libdrm/libdrm_2.4.124.orig.tar.xz || \
+        $W https://snapshot.debian.org/archive/debian/20250301T000000Z/pool/main/libd/libdrm/libdrm_2.4.124.orig.tar.xz || \
+        $W https://dri.freedesktop.org/libdrm/$F
+        echo "ac36293f61ca4aafaf4b16a2a7afff312aa4f5c37c9fbd797de9e3c0863ca379  $F" | sha256sum -c
         tar xf libdrm-2.4.124.tar.xz
         cd libdrm-2.4.124
         meson setup build --cross-file ../android_cross.ini \
