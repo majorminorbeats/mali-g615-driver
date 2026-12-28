@@ -8,6 +8,7 @@ on:
 jobs:
   panvk:
     runs-on: ubuntu-latest
+    container: ubuntu:24.04
     timeout-minutes: 90
 
     steps:
@@ -16,8 +17,10 @@ jobs:
 
     - name: Install dependencies
       run: |
-        sudo apt-get update -qq
-        sudo apt-get install -y ninja-build pkg-config wget bison flex \
+        export DEBIAN_FRONTEND=noninteractive
+        apt-get update -qq
+        apt-get install -y sudo git ca-certificates curl unzip xz-utils build-essential \
+          python3 ninja-build pkg-config wget bison flex \
           glslang-tools python3-pip zip \
           llvm-18-dev libclang-18-dev libclang-cpp18-dev libclc-18-dev \
           libllvmspirvlib-18-dev spirv-tools clang-18 libdrm-dev \
@@ -73,7 +76,7 @@ jobs:
           -Dcairo-tests=disabled -Dman-pages=disabled -Dvalgrind=disabled
         ninja -C build
         sudo mkdir -p /opt/android-prefix
-        sudo chown $USER /opt/android-prefix
+        sudo chown "$(id -u)" /opt/android-prefix
         ninja -C build install
 
     - name: Download Mesa 25.1.0
